@@ -1,4 +1,6 @@
-# Simulateur de cuisine — Tachido (prototype)
+# Rodage Tachido — simulateur de cuisine (prototype)
+
+*Rodé avant le premier shift.*
 
 Jeu web de formation et de présélection pour les cuisiniers du Tachido snack-bar mexicain.
 Un seul fichier (`index.html`), jouable sur téléphone ou ordinateur, sans installation.
