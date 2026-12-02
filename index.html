@@ -83,6 +83,19 @@ ul.err{padding-left:18px}ul.err li{margin-bottom:8px}
 .note{margin-top:8px;font-size:13px;color:#b07400}
 table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line)}td.n,th.n{text-align:right;white-space:nowrap}
 .scroll{overflow-x:auto}.muted{color:var(--mute);font-size:14px}
+.ask{margin-top:10px;min-height:40px;background:var(--panel);border:1px solid var(--line);font-weight:600}
+.opt{display:flex;gap:10px;align-items:center;font-size:15px;margin:4px 0 14px;min-height:44px}.opt input{width:22px;height:22px;min-height:0;accent-color:var(--red)}
+.tutor{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.tutor[hidden]{display:none}
+.tbox{background:var(--panel);width:min(640px,100%);max-height:88vh;display:flex;flex-direction:column;border-radius:18px 18px 0 0;padding:16px 16px max(12px,env(safe-area-inset-bottom))}
+@media(min-width:700px){.tutor{align-items:center}.tbox{border-radius:18px}}
+.tbox header{display:flex;justify-content:space-between;align-items:center;gap:10px}.tbox h2{font-size:26px}
+.msgs{overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:8px;padding:10px 0;min-height:120px}
+.m{padding:10px 12px;border-radius:12px;max-width:94%;font-size:15px;line-height:1.45}.m p{margin:0 0 6px}.m p:last-child{margin:0}
+.m.u{align-self:flex-end;background:var(--on);color:var(--onink)}.m.b{background:var(--chip)}
+.m ul{margin:2px 0 6px;padding-left:18px}.m .tip{color:var(--mute);font-size:14px}
+.sugg{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}.sugg button{flex:none;white-space:nowrap;min-height:38px;font-size:14px;border:1px solid var(--line);background:var(--panel)}
+#tuF{display:flex;gap:8px}#tuF input{flex:1}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
 </style></head><body>
 <header class="top"><h1>Tachido · simulateur de cuisine</h1><p>Prototype de formation et de présélection · menu de la cuisine seulement</p>
@@ -98,6 +111,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
    <label class="f">Section du menu<select id="cat"></select></label>
    <button class="go" id="start">Commencer le service</button>
   </div>
+  <label class="opt"><input type="checkbox" id="tut" checked> Tuteur : pouvoir poser une question après une erreur</label>
  </div>
  <div id="game" hidden>
   <div class="hud"><div>Score<b id="hScore">0</b></div><div>Bons<b id="hTk">0/0</b></div><div>Temps<b id="hTime">0:00</b></div><button id="quit">Terminer</button></div>
@@ -123,6 +137,12 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
  <div class="card scroll" id="board"></div>
 </section>
 </main>
+<div id="tutor" class="tutor" hidden role="dialog" aria-modal="true" aria-labelledby="tuT">
+ <div class="tbox"><header><h2 id="tuT">Tuteur</h2><button id="tuX">Fermer</button></header>
+ <div class="msgs" id="msgs" aria-live="polite"></div>
+ <div class="sugg" id="sugg"></div>
+ <form id="tuF"><input id="tuQ" placeholder="Ex. Je pensais qu'il y avait de la crème sure" autocomplete="off" aria-label="Ta question"><button class="go">Demander</button></form>
+ <p class="muted" style="margin:8px 0 0">Réponses tirées du menu. Le chrono est en pause.</p></div></div>
 <script>
 {
 const ING={
@@ -221,15 +241,16 @@ let lvSel='form',S=null;
 $('#levels').innerHTML=Object.entries(LV).map(([k,v])=>`<button class="lv" data-lv="${k}" aria-pressed="${k===lvSel}"><b>${v.n}</b><span>${v.d}</span></button>`).join('');
 $('#levels').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)return;lvSel=b.dataset.lv;document.querySelectorAll('.lv').forEach(x=>x.setAttribute('aria-pressed',x===b))});
 $('#cat').innerHTML='<option value="">Tout le menu</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join('');
-try{$('#name').value=localStorage.getItem(KEY+'-name')||''}catch(e){}
+try{$('#name').value=localStorage.getItem(KEY+'-name')||'';$('#tut').checked=localStorage.getItem(KEY+'-tutor')!=='0'}catch(e){}
 
 $('#pantry').innerHTML=Object.keys(ING).map(g=>`<div class="grp"><h3>${GN[g]}</h3><div class="chips">${ING[g].map(([id,l])=>`<button class="ch" data-i="${id}" aria-pressed="false">${esc(l)}</button>`).join('')}</div></div>`).join('');
 
 function start(){
  const lv=LV[lvSel],cat=$('#cat').value,name=$('#name').value.trim();
- try{localStorage.setItem(KEY+'-name',name)}catch(e){}
+ const tutor=$('#tut').checked;
+ try{localStorage.setItem(KEY+'-name',name);localStorage.setItem(KEY+'-tutor',tutor?'1':'0')}catch(e){}
  const pool=cat?D.filter(d=>d.c===cat):D;
- S={lv,lvKey:lvSel,cat,name:name||'Anonyme',pool,tk:[],spawned:0,done:[],res:[],cur:null,picks:new Set(),hint:false,t0:Date.now(),last:0,id:101,score:0,over:false};
+ S={lv,lvKey:lvSel,cat,name:name||'Anonyme',pool,tutor,paused:0,lastErr:null,tk:[],spawned:0,done:[],res:[],cur:null,picks:new Set(),hint:false,t0:Date.now(),last:0,id:101,score:0,over:false};
  $('#setup').hidden=true;$('#end').hidden=true;$('#game').hidden=false;
  $('#hintB').hidden=lvSel!=='form';
  spawn();renderAll();
@@ -267,8 +288,8 @@ function tickTimes(){
 }
 function feedback(ok,d,miss,extra){
  const f=$('#counter .fb');f.className='fb on '+(ok?'good':'bad');
- f.innerHTML=ok?`<b>Parfait</b>${esc(d.n)} envoyé.`:`<b>À revoir : ${esc(d.n)}</b>${miss.length?`<div class="miss">Il manquait : ${esc(lbls(miss))}</div>`:''}${extra.length?`<div class="extra">En trop : ${esc(lbls(extra))}</div>`:''}`;
- clearTimeout(feedback.t);feedback.t=setTimeout(()=>f.classList.remove('on'),ok?2500:7000);
+ f.innerHTML=ok?`<b>Parfait</b>${esc(d.n)} envoyé.`:`<b>À revoir : ${esc(d.n)}</b>${miss.length?`<div class="miss">Il manquait : ${esc(lbls(miss))}</div>`:''}${extra.length?`<div class="extra">En trop : ${esc(lbls(extra))}</div>`:''}${S.tutor?'<button class="ask" data-ask="last">Poser une question</button>':''}`;
+ clearTimeout(feedback.t);if(ok)feedback.t=setTimeout(()=>f.classList.remove('on'),2500);
 }
 
 /* ---------- actions ---------- */
@@ -278,7 +299,8 @@ function send(){
  const ok=!miss.length&&!extra.length,inter=need.size-miss.length,uni=need.size+extra.length;
  let pts=0;if(ok){pts=S.hint?40:100;if(c.t.lim)pts+=Math.max(0,Math.round(50*(1-(Date.now()-c.t.born)/c.t.lim)))}
  S.score+=pts;c.it.st=ok?'ok':'ko';
- S.res.push({d:c.it.d,ok,miss,extra,inter,uni,hint:S.hint});
+ S.res.push({d:c.it.d,ok,miss,extra,inter,uni,hint:S.hint,picks:[...got]});
+ if(!ok)S.lastErr={d:c.it.d,picks:[...got]};
  feedback(ok,c.it.d,miss,extra);
  if(c.t.items.every(x=>x.st!=='todo')){const now=Date.now();S.done.push({ms:now-c.t.born,late:c.t.lim&&now-c.t.born>c.t.lim});S.tk=S.tk.filter(x=>x!==c.t)}
  S.cur=null;S.picks.clear();
@@ -295,12 +317,19 @@ function end(){
  $('#game').hidden=true;$('#end').hidden=false;
  $('#end').innerHTML=`<h2>Service terminé${S.sum.full?'':' (interrompu)'}</h2><p class="muted">${esc(S.sum.name)} · ${esc(S.sum.lv)} · ${esc(S.sum.cat)}</p>
  <div class="stats"><div>Score<b>${S.score}</b></div><div>Plats parfaits<b>${ok}/${n}</b></div><div>Précision des ingrédients<b>${ingAcc} %</b></div><div>Temps moyen par bon<b>${fmt(avg)}</b></div>${S.lv.base?`<div>Bons en retard<b>${late}</b></div>`:''}</div>
- ${errs.length?`<h3>À réviser</h3><ul class="err">${errs.map(r=>`<li><b>${esc(r.d.n)}</b> — ${esc(lbls(r.d.ing))}${r.miss.length?`<br><span class="miss">Oublié : ${esc(lbls(r.miss))}</span>`:''}${r.extra.length?`<br><span class="extra">En trop : ${esc(lbls(r.extra))}</span>`:''}</li>`).join('')}</ul>`:n?'<p>Aucune erreur. Beau service.</p>':''}
+ ${errs.length?`<h3>À réviser</h3><ul class="err">${errs.map(r=>`<li><b>${esc(r.d.n)}</b> — ${esc(lbls(r.d.ing))}${r.miss.length?`<br><span class="miss">Oublié : ${esc(lbls(r.miss))}</span>`:''}${r.extra.length?`<br><span class="extra">En trop : ${esc(lbls(r.extra))}</span>`:''}<br><button class="ask" data-ask="r${S.res.indexOf(r)}">Poser une question</button></li>`).join('')}</ul>`:n?'<p>Aucune erreur. Beau service.</p>':''}
  <div class="row" style="margin-top:14px"><button class="go" id="saveR" ${n?'':'disabled'}>Enregistrer au tableau</button><button id="again">Rejouer</button></div><p class="muted" id="saveMsg"></p>`;
 }
 document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
  if(t.id==='start')return start();
+ if(t.dataset.ask){const a=t.dataset.ask;let d,p=null;
+  if(a==='last'&&S&&S.lastErr){d=S.lastErr.d;p=S.lastErr.picks}
+  else if(a[0]==='r'&&S){const r=S.res[+a.slice(1)];if(r){d=r.d;p=r.picks}}
+  else if(a.startsWith('m:'))d=D.find(x=>x.id===a.slice(2));
+  if(d)openTutor(d,p);return}
+ if(t.id==='tuX')return closeTutor();
+ if(t.matches('.sg')){if(t.dataset.fill){$('#tuQ').value=t.dataset.fill;$('#tuQ').focus()}else ask(t.dataset.q||t.textContent);return}
  if(!S)return;
  if(t.matches('.it')&&!S.over){select(+t.dataset.t,+t.dataset.x);renderRail();renderCounter()}
  else if(t.matches('.ch')&&S.cur){const i=t.dataset.i;S.picks.has(i)?S.picks.delete(i):S.picks.add(i);renderCounter()}
@@ -313,7 +342,7 @@ document.addEventListener('click',e=>{
  else if(t.id==='saveR'){const a=load();a.push(S.sum);$('#saveMsg').textContent=save(a)?'Enregistré. Voir l’onglet Résultats.':'Ce navigateur ne permet pas d’enregistrer.';t.disabled=true;renderBoard()}
 });
 const clock=setInterval(()=>{
- if(!S||S.over)return;const lv=S.lv,now=Date.now();
+ if(!S||S.over||S.paused)return;const lv=S.lv,now=Date.now();
  if(S.spawned<lv.tot&&(!S.tk.length||(lv.every&&now-S.last>=lv.every*1000&&S.tk.length<lv.rail))){const had=!!S.cur;spawn();renderRail();if(!had)renderCounter();renderHud()}
  tickTimes();
 },250);
@@ -326,7 +355,7 @@ $('#q').addEventListener('input',renderMenu);
 function renderMenu(){
  const q=$('#q').value.trim().toLowerCase();
  const list=D.filter(d=>(!mCat||d.c===mCat)&&(!q||(d.n+' '+lbls(d.ing)).toLowerCase().includes(q)));
- $('#dl').innerHTML=list.length?list.map(d=>`<div class="dish"><small>${esc(d.c)}</small><h3>${esc(d.n)}</h3><p>${esc(lbls(d.ing))}</p>${NOTE[d.id]?`<div class="note">À vérifier : ${esc(NOTE[d.id])}</div>`:''}</div>`).join(''):'<p class="muted">Aucun plat ne correspond.</p>';
+ $('#dl').innerHTML=list.length?list.map(d=>`<div class="dish"><small>${esc(d.c)}</small><h3>${esc(d.n)}</h3><p>${esc(lbls(d.ing))}</p>${NOTE[d.id]?`<div class="note">À vérifier : ${esc(NOTE[d.id])}</div>`:''}<button class="ask" data-ask="m:${d.id}">Poser une question</button></div>`).join(''):'<p class="muted">Aucun plat ne correspond.</p>';
 }
 
 /* ---------- board ---------- */
@@ -337,6 +366,95 @@ function renderBoard(){
  :'<p class="muted">Aucun résultat encore. Termine un service et enregistre-le.</p>';
 }
 $('#board').addEventListener('click',e=>{if(e.target.id!=='wipe')return;if(wipe){save([]);wipe=false}else wipe=true;renderBoard()});
+
+/* ---------- tuteur ---------- */
+const nrm=s=>' '+String(s).normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()+' ';
+const SYN={tortilla6:['tortilla 6','tortilla de mais 6','petite tortilla'],farine10:['tortilla de farine','tortilla farine','tortilla de ble','grande tortilla','flour tortilla'],tortillas4:['4 tortillas','quatre tortillas','tortillas a cote'],tortillas3:['3 tortillas','trois tortillas','tortillas roulees'],tortillasK:['tortillas minces'],tortillas8:['tortillas 8','tortilla 8'],
+pain:['pain','bread'],nachos:['nachos','nacho','panier de nachos'],chips:['chips','chips de tortilla','croustilles'],tortillaFrite:['tortilla frite','tortillas frites'],bol:['bol','bowl'],
+porc:['porc effiloche','pulled pork','pierna'],pastor:['al pastor','pastor','porc achiote','porc marine'],chorizo:['chorizo','saucisse','saucisse mexicaine'],moleVerde:['mole verde','sauce citrouille'],mole:['mole','poulet mole','mole poulet'],tinga:['tinga','chipotle'],poulet:['poulet effiloche','poitrine de poulet'],
+res:['boeuf braise','de res'],bistec:['bistec','bifteck'],cecina:['cecina','boeuf sale','steak sale'],steakMar:['steak marine'],milanesa:['milanesa','escalope','boeuf pane'],jambon:['jambon','jamon','ham'],bacon:['bacon'],chicharron:['chicharron','couenne','couenne de porc'],tofu:['tofu','tofu achiote'],chorizoVeg:['chorizo vegane','chorizo vegan','chorizo vegetarien','chorizo vegano','soya'],omelette:['omelette','oeuf','oeufs','huevo'],chapulines:['sauterelles','sauterelle','chapulines','grillons'],
+oignons:['oignons frais','oignon frais'],oignonsMar:['oignons marines','oignon marine','oignons caramelises','oignon caramelise'],coriandre:['coriandre','cilantro'],tomates:['tomate','tomates'],avocat:['avocat','avocats','aguacate'],guacamole:['guacamole','guac'],ananas:['ananas','pineapple'],papas:['pommes de terre','pomme de terre','patates','patate','papas'],poivrons:['poivrons','poivron','rajas'],champignons:['champignons','champignon'],nopal:['cactus','nopal','nopales'],epinards:['epinards','epinard'],pico:['pico de gallo','pico'],jalapenos:['jalapenos','jalapeno'],riz:['riz'],haricots:['haricots entiers','haricots noirs entiers','haricots en grains'],
+mayo:['mayo','mayonnaise'],tartinade:['tartinade','tartinade de feves','tartinade de feves noires'],refritos:['puree','puree de haricots','refritos','haricots frits'],cremeSure:['creme sure','creme','sour cream'],salsa:['salsa'],sauceVerte:['sauce verte','salsa verde'],sauceEnch:['sauce enchilada','sauce enchiladas'],bouillon:['bouillon'],soupeHaricots:['soupe aux haricots','soupe'],
+feta:['feta','fromage feta'],fondu:['fromage fondu','fondu','gratine','fromage gratine'],fromageMaison:['fromage maison'],fromage:['fromage rape']};
+const GEN=[[['haricots noirs','haricots','haricot','feves noires','feves','bines','beans'],['refritos','tartinade','haricots','soupeHaricots']],[['tortillas','tortilla'],['tortilla6','tortillas2','tortillas8','tortillasK','farine10','tortillas4','tortillas3']],[['fromages','fromage'],['fromage','feta','fondu','fromageMaison']],[['oignons','oignon'],['oignons','oignonsMar']],[['porc'],['porc','pastor','moleVerde','chicharron']],[['poulet'],['poulet','tinga','mole']],[['viande de boeuf','boeuf','steak'],['bistec','res','cecina','steakMar','milanesa']],[['sauce'],['salsa','sauceVerte','sauceEnch']]];
+const GW=new Set(GEN.flatMap(g=>g[0]));
+const PH=[];for(const id in LBL){const l=nrm(LBL[id]).trim();if(!GW.has(l))PH.push([l,id]);for(const s of SYN[id]||[])PH.push([s,id])}
+PH.sort((a,b)=>b[0].length-a[0].length);
+const PHS=new Set(PH.map(p=>p[0]));
+const DAL=[];for(const d of D){const f=nrm(d.n).trim(),s=f.replace(/^(taco chido|taco|torta|pirata|alambre|quesadilla) /,''),s2=s.replace(/^la /,'');for(const p of new Set([f,s,s2]))DAL.push([p,d])}
+DAL.sort((a,b)=>b[0].length-a[0].length);
+const blank=(s,k)=>s.split(k).join(' '.repeat(k.length));
+function findDishes(t,ctx,skipColl){let s=t;const out=[];const seen=new Set();
+ for(const [p] of DAL){if(seen.has(p))continue;seen.add(p);const k=' '+p+' ';if(!s.includes(k))continue;if(skipColl&&PHS.has(p))continue;
+  const c=DAL.filter(x=>x[0]===p).map(x=>x[1]);const pick=ctx&&c.includes(ctx)?ctx:(c.find(x=>nrm(x.n).trim()===p)||c[0]);
+  if(!out.some(o=>o.d===pick))out.push({d:pick,others:c.filter(x=>x!==pick)});s=blank(s,k)}
+ return {list:out,rest:s}}
+function findIng(t,ctxIng){let s=t;const out=[],notes=[];const add=i=>{if(!out.includes(i))out.push(i)};
+ for(const [p,id] of PH){const k=' '+p+' ';if(s.includes(k)){add(id);s=blank(s,k)}}
+ for(const [ws,cands] of GEN)for(const w of [...ws].sort((a,b)=>b.length-a.length)){const k=' '+w+' ';if(!s.includes(k))continue;s=blank(s,k);
+  let pick=cands.filter(c=>ctxIng&&ctxIng.includes(c));if(!pick.length)pick=[cands[0]];pick.forEach(add);notes.push(`« ${w} » : ici, c'est ${lbls(pick)}`)}
+ return {ing:out,notes}}
+const ul=a=>`<ul>${a.map(i=>`<li>${esc(LBL[i])}</li>`).join('')}</ul>`;
+function similar(set,exId){let best=null,b=0;for(const d of D){if(d.id===exId)continue;const inter=d.ing.filter(i=>set.includes(i)).length,u=new Set([...d.ing,...set]).size,j=inter/u;if(j>b){b=j;best=d}}return b>=.5?best:null}
+function tip(d){const L=s=>s.split(' '),diff=a=>d.ing.filter(i=>!L(a).includes(i));let t='';
+ if(d.c.startsWith('Tortas')){const base=L(TS),miss=base.filter(i=>!d.ing.includes(i)),add=diff(TS);t=`La base classique des tortas : ${lbls(base)}. Ici, ${add.length?'on ajoute '+lbls(add):'rien ne s’ajoute'}${miss.length?', et on enlève '+lbls(miss):''}.`}
+ else if(d.c==='Taco chido')t=`Tous les tacos chido : ${lbls(L(CH))}. Seule la garniture change : ${lbls(diff(CH))}.`;
+ else if(d.c==='Quesadillas')t=`Toutes les quesadillas : ${lbls(L(QU))}, plus la garniture : ${lbls(diff(QU))}.`;
+ else if(d.c==='Piratas')t=`Toutes les piratas : ${lbls(L(PI))}. Ce qui change ici : ${lbls(diff(PI))}.`;
+ else if(d.c==='Alambres')t='Les alambres : 4 tortillas à côté, oignons, poivrons et fromage fondu. Le bacon va partout sauf avec le tofu.';
+ else if(d.c.startsWith('Tacos'))t=d.ing.includes('oignons')&&d.ing.includes('coriandre')?`La plupart des tacos finissent avec oignons frais + coriandre. La vedette ici : ${lbls(diff('tortilla6 oignons coriandre'))}.`:`Ce taco est une exception : pas de finition oignons + coriandre. Il prend ${lbls(diff('tortilla6'))}.`;
+ else if(d.c==='Bols')t='Les bols finissent tous avec crème sure, avocat, oignons frais et coriandre.';
+ else if(d.ing.includes('nachos')||d.ing.includes('tortillas4'))t='Les entrées froides arrivent avec un panier de nachos; les fromages fondus (Choriqueso, Queso fundido) avec 4 tortillas.';
+ if(d.ing.includes('pastor')||d.ing.includes('tofu'))t+=' L’achiote (pastor, tofu) vient toujours avec l’ananas.';
+ return t?`<p class="tip">Truc : ${esc(t)}</p>`:''}
+const recipe=d=>`<p><b>${esc(d.n)}</b> (${esc(d.c)}) contient :</p>${ul(d.ing)}${tip(d)}`;
+function compareBelief(d,bel,notes,lead){const good=bel.filter(i=>d.ing.includes(i)),bad=bel.filter(i=>!d.ing.includes(i)),miss=d.ing.filter(i=>!bel.includes(i));
+ let h=lead||'';
+ if(!bad.length&&!miss.length)h+=`<p>Exact : c'est bien la recette de <b>${esc(d.n)}</b>.</p>`;
+ if(good.length)h+=`<p>Correct :</p>${ul(good)}`;
+ if(bad.length)h+=`<p class="extra">Pas dans ${esc(d.n)} :</p>${ul(bad)}`;
+ if(miss.length)h+=`<p class="miss">Tu as oublié :</p>${ul(miss)}`;
+ if(notes.length)h+=`<p class="tip">${notes.map(esc).join('<br>')}</p>`;
+ const s=bad.length?similar(bel,d.id):null;if(s)h+=`<p>Ce que tu décris ressemble à <b>${esc(s.n)}</b> : ${esc(lbls(s.ing))}. Tu as peut-être mélangé les deux.</p>`;
+ return h+tip(d)}
+function compare(a,b){const both=a.ing.filter(i=>b.ing.includes(i)),oa=a.ing.filter(i=>!b.ing.includes(i)),ob=b.ing.filter(i=>!a.ing.includes(i));
+ return `<p><b>${esc(a.n)}</b> vs <b>${esc(b.n)}</b></p>${both.length?`<p>En commun :</p>${ul(both)}`:'<p>Rien en commun.</p>'}${oa.length?`<p>Seulement dans ${esc(a.n)} :</p>${ul(oa)}`:''}${ob.length?`<p>Seulement dans ${esc(b.n)} :</p>${ul(ob)}`:''}`}
+let T=null;
+function answer(q){
+ const t=nrm(q),ctx=T.d;
+ const I={diff:/ (difference|differences|vs|versus|compare|comparer|pareil|meme chose|differen\w*) /,list:/ (quels?|quelles?) (plats?|tacos|tortas|items|choses?) |lesquels|qu est ce qui (a|ont|contien\w*)| dans quoi | dans quels? | ou (va|vont|met|on met) /,why:/ pourquoi /,
+  bel:/ (pensais|croyais|pense que|crois que|je mettais|j ai mis|il me semble|j avais|je mets|je met|c etait pas|cetait) /,rec:/ (c est quoi|qu est ce qu il y a|quoi dans|ingredients?|recette|y a quoi|contient quoi) /};
+ const intent=['diff','list','why','bel','rec'].find(k=>I[k].test(t))||'';
+ const fd=findDishes(t,ctx,intent==='bel'||(!intent&&!!ctx));
+ const target=fd.list.find(x=>x.d!==ctx)?.d||ctx;
+ const fi=findIng(fd.rest,(intent==='bel'||!intent?target:ctx)?.ing);
+ const other=fd.list.length?`<p class="tip">${fd.list.flatMap(x=>x.others).filter((v,i,a)=>a.indexOf(v)===i).slice(0,3).map(o=>'Il existe aussi '+esc(o.n)+'.').join(' ')}</p>`:'';
+ if(intent==='diff'){const ds=fd.list.map(x=>x.d);const a=ds.length>=2?ds[0]:ctx,b=ds.length>=2?ds[1]:ds.find(x=>x!==ctx);
+  if(a&&b&&a!==b)return compare(a,b);const s=similar(ctx.ing,ctx.id);return s?`<p>Le plat le plus proche de ${esc(ctx.n)} :</p>`+compare(ctx,s):'<p>Nomme le plat à comparer, par exemple « différence avec Taco Pierna ».</p>'}
+ if(intent==='list'&&fi.ing.length){const ds=D.filter(d=>fi.ing.every(i=>d.ing.includes(i)));
+  return ds.length?`<p>Plats avec ${esc(lbls(fi.ing))} (${ds.length}) :</p><ul>${ds.slice(0,15).map(d=>`<li>${esc(d.n)}</li>`).join('')}</ul>${ds.length>15?'<p class="tip">… et d’autres.</p>':''}`:`<p>Aucun plat ne contient ${esc(lbls(fi.ing))} ensemble.</p>`}
+ if(intent==='why')return `<p>Le menu ne dit pas pourquoi; pour la raison, demande au chef. Voici comment le retenir :</p>${recipe(target)}`;
+ if((intent==='bel'||!intent)&&fi.ing.length)return compareBelief(target,fi.ing,fi.notes,target!==ctx?`<p>Pour <b>${esc(target.n)}</b> :</p>`:'');
+ if(intent==='rec'||fd.list.length)return recipe(target)+other;
+ return `<p>Je n'ai pas compris. Tu peux me dire :</p><ul><li>« Je pensais qu'il y avait de la crème sure et du fromage fondu »</li><li>« Différence avec Taco Frijoles refritos »</li><li>« Quels plats ont du feta? »</li><li>« C'est quoi la Torta Cubana? »</li></ul>`}
+function explainErr(){const d=T.d,p=T.picks||[];return compareBelief(d,p,[],`<p>Tu as monté <b>${esc(d.n)}</b> avec : ${esc(lbls(p))||'rien'}.</p>`)}
+function say(html,who){const m=document.createElement('div');m.className='m '+who;m.innerHTML=html;$('#msgs').append(m);m.scrollIntoView({block:'end'})}
+function ask(q){q=String(q).trim();if(!q)return;say(`<p>${esc(q)}</p>`,'u');say(q==='Explique mon erreur'&&T.picks?explainErr():answer(q),'b');$('#tuQ').value=''}
+function openTutor(d,picks){
+ T={d,picks};$('#msgs').innerHTML='';
+ if(S&&!S.over&&!S.paused)S.paused=Date.now();
+ say(picks?`<p>Erreur sur <b>${esc(d.n)}</b>. Dis-moi ce que tu pensais, ou demande la différence avec un autre plat.</p>`:`<p>Une question sur <b>${esc(d.n)}</b>? Dis-moi ce que tu crois qu'il contient, et je te corrige.</p>`,'b');
+ const s=similar(d.ing,d.id),key=d.ing.find(i=>GRPKEY.includes(i))||d.ing[1]||d.ing[0];
+ const sg=[];if(picks)sg.push(['Explique mon erreur']);sg.push(['Je pensais que c’était…','Je pensais que c’était ']);
+ if(s)sg.push([`Différence avec ${s.n}`]);sg.push([`Quels plats ont ${LBL[key].toLowerCase()} ?`],['C’est quoi la recette ?'],['Pourquoi ?']);
+ $('#sugg').innerHTML=sg.map(([l,f])=>`<button class="sg" ${f?`data-fill="${esc(f)}"`:`data-q="${esc(l)}"`}>${esc(l)}</button>`).join('');
+ $('#tutor').hidden=false;setTimeout(()=>$('#tuQ').focus(),50)}
+const GRPKEY=ING.prot.map(x=>x[0]).concat(['feta','cremeSure','refritos','tartinade']);
+function closeTutor(){$('#tutor').hidden=true;T=null;
+ if(S&&S.paused){const dt=Date.now()-S.paused;S.t0+=dt;S.last+=dt;S.tk.forEach(t=>t.born+=dt);S.paused=0}}
+$('#tuF').addEventListener('submit',e=>{e.preventDefault();ask($('#tuQ').value)});
+$('#tutor').addEventListener('click',e=>{if(e.target.id==='tutor')closeTutor()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#tutor').hidden)closeTutor()});
 
 /* ---------- routing ---------- */
 function route(){const h=(location.hash||'#service').slice(1),v=['service','menu','resultats'].includes(h)?h:'service';
