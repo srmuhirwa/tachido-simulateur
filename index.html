@@ -15,7 +15,7 @@
 --line:light-dark(#d9d4cd,#3a312c);--red:#b8321f;--red2:light-dark(#9a2716,#d9472f);--gold:#ffb400;--ok:light-dark(#3f6f1e,#8cc65a);--ko:light-dark(#c4281a,#ff6b57);
 --paper:light-dark(#fffefb,#2b2420);--chip:light-dark(#f4f1ec,#2d2622);--on:light-dark(#1c1714,#ffb400);--onink:light-dark(#fff,#1c1714)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Work Sans",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.big{font-family:Oswald,"Arial Narrow",sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
 button,input,select{font:inherit;color:inherit}
@@ -53,7 +53,7 @@ input,select{min-height:44px;font-size:16px;border:1px solid var(--line);border-
 .it.ok{text-decoration:line-through;color:var(--ok)}.it.ko{text-decoration:line-through;color:var(--ko)}
 .work{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
 @media(max-width:760px){.work{grid-template-columns:minmax(0,1fr)}}
-.counter{position:sticky;top:10px}
+@media(min-width:761px){.counter{position:sticky;top:10px}}
 .counter h2{font-size:clamp(26px,4vw,34px)}.counter .cat{color:var(--mute);font-size:14px;margin-bottom:10px}
 .picks{display:flex;flex-wrap:wrap;gap:6px;min-height:44px;padding:8px;border:2px dashed var(--line);border-radius:12px}
 .picks:empty::before{content:"Touche les ingrédients du garde-manger.";color:var(--mute);font-size:14px;align-self:center}
@@ -96,6 +96,20 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
 .m ul{margin:2px 0 6px;padding-left:18px}.m .tip{color:var(--mute);font-size:14px}
 .sugg{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}.sugg button{flex:none;white-space:nowrap;min-height:38px;font-size:14px;border:1px solid var(--line);background:var(--panel)}
 #tuF{display:flex;gap:8px}#tuF input{flex:1}
+.pathhead{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end;margin:18px 0 6px}
+.pathhead h3{font-size:24px}.pathhead p{margin:4px 0 0}
+.pbtns{display:flex;flex-wrap:wrap;gap:8px}
+.path{list-style:none;margin:10px 0 0;padding:18px 0 22px;display:flex;flex-direction:column;align-items:center;gap:16px;background:var(--chip);border-radius:16px;overflow:hidden}
+.path li{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:46%;transform:translateX(calc(var(--x)*clamp(30px,14vw,120px)))}
+.node{width:70px;height:70px;border-radius:50%;padding:0;font:600 24px Oswald,sans-serif;background:var(--panel);border:4px solid var(--line);box-shadow:0 5px 0 var(--line)}
+.node.done{background:var(--red);border-color:var(--red2);color:#fff;box-shadow:0 5px 0 var(--red2)}
+.node.next{border-color:var(--gold);box-shadow:0 5px 0 #c98d00;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.07)}}
+@media (prefers-reduced-motion:reduce){.node.next{animation:none}}
+.path b{margin-top:8px;font-size:15px;line-height:1.2}.path small{color:var(--mute);font-size:13px}
+.stars{color:#c98d00;letter-spacing:1px}
+.it.redo{outline:2px dashed var(--ko);outline-offset:-2px}
+.unit{font-family:Oswald;font-size:22px;margin:10px 0}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
 </style></head><body>
 <header class="top"><h1>Rodage Tachido</h1><p>Rodé avant le premier shift · simulateur de cuisine, prototype</p>
@@ -106,11 +120,13 @@ table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;p
   <h2>Choisis ton service</h2>
   <p class="muted">Des bons arrivent sur le rail. Touche un plat, monte-le avec les bons ingrédients, puis envoie-le.</p>
   <div class="levels" id="levels"></div>
-  <div class="row">
-   <label class="f">Ton nom (pour le tableau des résultats)<input id="name" autocomplete="name" placeholder="Ex. Alex"></label>
+  <label class="f" style="max-width:420px">Ton nom (pour le tableau des résultats)<input id="name" autocomplete="name" placeholder="Ex. Alex"></label>
+  <div id="path"></div>
+  <div class="row" id="srow" style="margin-top:14px">
    <label class="f">Section du menu<select id="cat"></select></label>
    <button class="go" id="start">Commencer le service</button>
   </div>
+  <label class="opt"><input type="checkbox" id="retry" checked> Pouvoir reprendre un plat raté</label>
   <label class="opt"><input type="checkbox" id="tut" checked> Tuteur : pouvoir poser une question après une erreur</label>
  </div>
  <div id="game" hidden>
@@ -239,25 +255,45 @@ let lvSel='form',S=null;
 
 /* ---------- setup ---------- */
 $('#levels').innerHTML=Object.entries(LV).map(([k,v])=>`<button class="lv" data-lv="${k}" aria-pressed="${k===lvSel}"><b>${v.n}</b><span>${v.d}</span></button>`).join('');
-$('#levels').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)return;lvSel=b.dataset.lv;document.querySelectorAll('.lv').forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('#levels').addEventListener('click',e=>{const b=e.target.closest('.lv');if(!b)return;lvSel=b.dataset.lv;document.querySelectorAll('.lv').forEach(x=>x.setAttribute('aria-pressed',x===b));showSetup()});
 $('#cat').innerHTML='<option value="">Tout le menu</option>'+CATS.map(c=>`<option>${esc(c)}</option>`).join('');
-try{$('#name').value=localStorage.getItem(KEY+'-name')||'';$('#tut').checked=localStorage.getItem(KEY+'-tutor')!=='0'}catch(e){}
+try{$('#name').value=localStorage.getItem(KEY+'-name')||'';$('#tut').checked=localStorage.getItem(KEY+'-tutor')!=='0';$('#retry').checked=localStorage.getItem(KEY+'-retry')!=='0'}catch(e){}
 
 $('#pantry').innerHTML=Object.keys(ING).map(g=>`<div class="grp"><h3>${GN[g]}</h3><div class="chips">${ING[g].map(([id,l])=>`<button class="ch" data-i="${id}" aria-pressed="false">${esc(l)}</button>`).join('')}</div></div>`).join('');
 
-function start(){
- const lv=LV[lvSel],cat=$('#cat').value,name=$('#name').value.trim();
- const tutor=$('#tut').checked;
- try{localStorage.setItem(KEY+'-name',name);localStorage.setItem(KEY+'-tutor',tutor?'1':'0')}catch(e){}
- const pool=cat?D.filter(d=>d.c===cat):D;
- S={lv,lvKey:lvSel,cat,name:name||'Anonyme',pool,tutor,paused:0,lastErr:null,tk:[],spawned:0,done:[],res:[],cur:null,picks:new Set(),hint:false,t0:Date.now(),last:0,id:101,score:0,over:false};
- $('#setup').hidden=true;$('#end').hidden=true;$('#game').hidden=false;
- $('#hintB').hidden=lvSel!=='form';
- spawn();renderAll();
+/* ---------- parcours (formation) ---------- */
+const ORDER=['Tacos','Tacos végé','Taco chido','Quesadillas','Piratas','Alambres','Tortas','Tortas végé','Bols','Entrées','Soupes','Enfants'];
+const PKEY=KEY+'-prog',XS=[0,.6,1,.6,0,-.6,-1,-.6];
+const loadP=()=>{try{return JSON.parse(localStorage.getItem(PKEY))||{}}catch(e){return {}}};
+const saveP=o=>{try{localStorage.setItem(PKEY,JSON.stringify(o))}catch(e){}};
+const starsFor=p=>p>=100?3:p>=80?2:p>=60?1:0;
+const stars=n=>'★'.repeat(n)+'☆'.repeat(3-n);
+const nextUnit=()=>{const P=loadP();return ORDER.find(c=>!(P[c]&&P[c].done))||null};
+function renderPath(){
+ const P=loadP(),nx=nextUnit(),nDone=ORDER.filter(c=>P[c]&&P[c].done).length;
+ $('#path').innerHTML=`<div class="pathhead"><div><h3>Parcours de formation</h3><p class="muted">${nDone}/${ORDER.length} unités réussies · 80 % de plats parfaits au premier essai pour réussir</p></div>
+ <div class="pbtns">${nx?`<button class="go" data-unit="${esc(nx)}" data-guided="1">Continuer le parcours : ${esc(nx)}</button>`:`<button class="go" data-allcats>Parcours terminé : réviser tout le menu</button>`}<button data-allcats>Toutes les catégories</button></div></div>
+ <ol class="path">${ORDER.map((c,i)=>{const p=P[c]||{},n=D.filter(d=>d.c===c).length;return `<li style="--x:${XS[i%XS.length]}"><button class="node ${p.done?'done':''} ${c===nx?'next':''}" data-unit="${esc(c)}" aria-label="Unité ${i+1} : ${esc(c)}">${p.done?'✓':i+1}</button><b>${esc(c)}</b><small>${n} plats${p.stars!=null?` · <span class="stars">${stars(p.stars)}</span>`:''}</small></li>`}).join('')}</ol>`;
 }
+function showSetup(){$('#path').hidden=lvSel!=='form';$('#srow').hidden=lvSel==='form';renderPath()}
+
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+function begin(o){
+ const name=$('#name').value.trim(),tutor=$('#tut').checked,retry=$('#retry').checked;
+ try{localStorage.setItem(KEY+'-name',name);localStorage.setItem(KEY+'-tutor',tutor?'1':'0');localStorage.setItem(KEY+'-retry',retry?'1':'0')}catch(e){}
+ const lv={...LV[o.lv]};if(o.tot)lv.tot=o.tot;
+ S={lv,lvKey:o.lv,cat:o.label,name:name||'Anonyme',pool:o.pool,queue:o.queue||null,qi:0,unit:o.unit||null,guided:!!o.guided,tutor,retry,fixed:0,review:[],paused:0,lastErr:null,tk:[],spawned:0,done:[],res:[],cur:null,picks:new Set(),hint:false,t0:Date.now(),last:0,id:101,score:0,over:false};
+ $('#setup').hidden=true;$('#end').hidden=true;$('#game').hidden=false;
+ $('#hintB').hidden=o.lv!=='form';
+ spawn();renderAll();scrollTo(0,0);
+}
+function start(){const cat=$('#cat').value;begin({lv:lvSel,pool:cat?D.filter(d=>d.c===cat):D,label:cat||'Tout le menu'})}
+function startUnit(c,guided){const pool=D.filter(d=>d.c===c);if(pool.length)begin({lv:'form',pool,queue:shuffle(pool),tot:pool.length,unit:c,guided,label:'Unité '+c})}
+function startAll(){begin({lv:'form',pool:D,label:'Toutes les catégories'})}
+function startReview(ds){if(ds.length)begin({lv:'form',pool:ds,queue:shuffle(ds),tot:ds.length,label:'Révision des erreurs'})}
 function spawn(){
  const lv=S.lv,n=lv.min+Math.floor(Math.random()*(lv.max-lv.min+1)),items=[];
- for(let k=0;k<n;k++){let d,g=0;do{d=S.pool[Math.floor(Math.random()*S.pool.length)];g++}while(items.some(x=>x.d===d)&&g<20);items.push({d,st:'todo'})}
+ for(let k=0;k<n;k++){let d,g=0;if(S.queue)d=S.queue[S.qi++%S.queue.length];else do{d=S.pool[Math.floor(Math.random()*S.pool.length)];g++}while(items.some(x=>x.d===d)&&g<20);items.push({d,st:'todo'})}
  S.tk.push({id:S.id++,items,born:Date.now(),lim:lv.base?(lv.base+lv.per*n)*1000:0});
  S.spawned++;S.last=Date.now();
  if(!S.cur)selectNext();
@@ -268,7 +304,7 @@ const curItem=()=>{if(!S.cur)return null;const t=S.tk.find(x=>x.id===S.cur.tid);
 
 /* ---------- render ---------- */
 function renderRail(){
- $('#rail').innerHTML=S.tk.map(t=>`<article class="tk"><header><span>#${t.id}</span><span data-tt="${t.id}"></span></header>${t.items.map((it,i)=>`<button class="it ${it.st==='todo'?'':it.st}" data-t="${t.id}" data-x="${i}" ${it.st!=='todo'?'disabled':''} aria-pressed="${!!(S.cur&&S.cur.tid===t.id&&S.cur.idx===i)}">${esc(it.d.n)}</button>`).join('')}</article>`).join('');
+ $('#rail').innerHTML=S.tk.map(t=>`<article class="tk"><header><span>#${t.id}</span><span data-tt="${t.id}"></span></header>${t.items.map((it,i)=>`<button class="it ${it.st==='todo'?(it.retry?'redo':''):it.st}" data-t="${t.id}" data-x="${i}" ${it.st!=='todo'?'disabled':''} aria-pressed="${!!(S.cur&&S.cur.tid===t.id&&S.cur.idx===i)}">${it.retry&&it.st==='todo'?'À refaire : ':''}${esc(it.d.n)}</button>`).join('')}</article>`).join('');
  tickTimes();
 }
 function renderCounter(){
@@ -276,7 +312,7 @@ function renderCounter(){
  $('#counter').innerHTML=c?`<div class="cat">Bon #${c.t.id} · ${esc(c.it.d.c)}</div><h2>${esc(c.it.d.n)}</h2><p class="muted">${S.picks.size} ingrédient${S.picks.size>1?'s':''} sur le plat</p><div class="picks">${[...S.picks].map(i=>`<button class="pk" data-i="${i}" aria-label="Retirer ${esc(LBL[i])}">${esc(LBL[i])} ×</button>`).join('')}</div>${S.hint?`<p class="hint">Indice : ${esc(lbls(c.it.d.ing))}</p>`:''}${keep}`
  :`<h2>Comptoir libre</h2><p class="muted">Touche un plat sur un bon pour commencer à le monter.</p>${keep}`;
  document.querySelectorAll('.ch').forEach(b=>{b.setAttribute('aria-pressed',S.picks.has(b.dataset.i));b.disabled=!c});
- $('#sendB').disabled=!c||!S.picks.size;$('#clearB').disabled=!c;$('#hintB').disabled=!c||S.hint;
+ $('#sendB').disabled=!c||!S.picks.size;$('#sendB').textContent=S.picks.size?`Envoyer le plat (${S.picks.size})`:'Envoyer le plat';$('#clearB').disabled=!c;$('#hintB').disabled=!c||S.hint;
 }
 function renderHud(){$('#hScore').textContent=S.score;$('#hTk').textContent=`${S.done.length}/${S.lv.tot}`}
 function renderAll(){renderRail();renderCounter();renderHud()}
@@ -286,43 +322,62 @@ function tickTimes(){
   if(t.lim){const r=t.lim-(now-t.born);el.textContent=r>=0?fmt(r):'+'+fmt(-r);el.className=r<0?'late':''}else el.textContent=fmt(now-t.born)}
  $('#hTime').textContent=fmt(now-S.t0);
 }
-function feedback(ok,d,miss,extra){
+function feedback(ok,d,miss,extra,tid,idx,last){
  const f=$('#counter .fb');f.className='fb on '+(ok?'good':'bad');
- f.innerHTML=ok?`<b>Parfait</b>${esc(d.n)} envoyé.`:`<b>À revoir : ${esc(d.n)}</b>${miss.length?`<div class="miss">Il manquait : ${esc(lbls(miss))}</div>`:''}${extra.length?`<div class="extra">En trop : ${esc(lbls(extra))}</div>`:''}${S.tutor?'<button class="ask" data-ask="last">Poser une question</button>':''}`;
+ f.innerHTML=ok?`<b>Parfait</b>${esc(d.n)} envoyé.`:`<b>À revoir : ${esc(d.n)}</b>${miss.length?`<div class="miss">Il manquait : ${esc(lbls(miss))}</div>`:''}${extra.length?`<div class="extra">En trop : ${esc(lbls(extra))}</div>`:''}<div class="row" style="gap:8px">${S.retry?`<button class="ask" data-redo="${tid}:${idx}">Reprendre ce plat</button>`:''}${S.tutor?'<button class="ask" data-ask="last">Poser une question</button>':''}</div>${last&&S.retry?'<p class="muted">C’était le dernier bon. Reprends le plat ou touche Terminer.</p>':''}`;
  clearTimeout(feedback.t);if(ok)feedback.t=setTimeout(()=>f.classList.remove('on'),2500);
 }
 
 /* ---------- actions ---------- */
 function send(){
  const c=curItem();if(!c||!S.picks.size)return;
+ const tid=c.t.id,idx=S.cur.idx,again=!!c.it.retry;
  const need=new Set(c.it.d.ing),got=S.picks,miss=[...need].filter(i=>!got.has(i)),extra=[...got].filter(i=>!need.has(i));
  const ok=!miss.length&&!extra.length,inter=need.size-miss.length,uni=need.size+extra.length;
- let pts=0;if(ok){pts=S.hint?40:100;if(c.t.lim)pts+=Math.max(0,Math.round(50*(1-(Date.now()-c.t.born)/c.t.lim)))}
+ let pts=0;if(ok){pts=again?30:S.hint?40:100;if(!again&&c.t.lim)pts+=Math.max(0,Math.round(50*(1-(Date.now()-c.t.born)/c.t.lim)))}
  S.score+=pts;c.it.st=ok?'ok':'ko';
- S.res.push({d:c.it.d,ok,miss,extra,inter,uni,hint:S.hint,picks:[...got]});
+ if(!again){c.it.ri=S.res.length;S.res.push({d:c.it.d,ok,miss,extra,inter,uni,hint:S.hint,picks:[...got]})}
+ else if(ok){S.res[c.it.ri].fixed=true;S.fixed++}
  if(!ok)S.lastErr={d:c.it.d,picks:[...got]};
- feedback(ok,c.it.d,miss,extra);
- if(c.t.items.every(x=>x.st!=='todo')){const now=Date.now();S.done.push({ms:now-c.t.born,late:c.t.lim&&now-c.t.born>c.t.lim});S.tk=S.tk.filter(x=>x!==c.t)}
+ if(c.t.items.every(x=>x.st!=='todo')){const now=Date.now();S.done.push({t:c.t,ms:now-c.t.born,late:c.t.lim&&now-c.t.born>c.t.lim});S.tk=S.tk.filter(x=>x!==c.t)}
  S.cur=null;S.picks.clear();
  const nx=c.t.items.findIndex(x=>x.st==='todo');if(nx>=0&&S.tk.includes(c.t))select(c.t.id,nx);else selectNext();
- renderAll();check();
+ const last=S.spawned>=S.lv.tot&&!S.tk.length;
+ feedback(ok,c.it.d,miss,extra,tid,idx,last);
+ renderAll();if(ok||!S.retry)check();
+}
+function redo(tid,idx){
+ if(!S||S.over)return;let t=S.tk.find(x=>x.id===tid);
+ if(!t){const k=S.done.findIndex(x=>x.t.id===tid);if(k<0)return;t=S.done[k].t;S.done.splice(k,1);S.tk.push(t)}
+ const it=t.items[idx];if(!it||it.st!=='ko')return;it.st='todo';it.retry=true;select(tid,idx);
+ const f=$('#counter .fb');if(f)f.className='fb';renderAll();
 }
 function check(){if(S.spawned>=S.lv.tot&&!S.tk.length)end()}
 function end(){
  if(!S||S.over)return;S.over=true;
  const n=S.res.length,ok=S.res.filter(r=>r.ok).length,inter=S.res.reduce((a,r)=>a+r.inter,0),uni=S.res.reduce((a,r)=>a+r.uni,0);
  const prec=n?Math.round(ok/n*100):0,ingAcc=uni?Math.round(inter/uni*100):0,avg=S.done.length?S.done.reduce((a,x)=>a+x.ms,0)/S.done.length:0,late=S.done.filter(x=>x.late).length;
- S.sum={name:S.name,lv:S.lv.n,cat:S.cat||'Tout le menu',date:new Date().toLocaleDateString('fr-CA'),score:S.score,prec,ingAcc,avg,late,n,full:S.done.length===S.lv.tot};
- const errs=S.res.filter(r=>!r.ok);
+ S.sum={name:S.name,lv:S.lv.n,cat:S.cat||'Tout le menu',date:new Date().toLocaleDateString('fr-CA'),score:S.score,prec,ingAcc,avg,late,n,full:S.done.length===S.lv.tot&&!S.tk.length};
+ const errs=S.res.filter(r=>!r.ok);S.review=[...new Set(errs.map(r=>r.d))];
+ let unitHtml='',nextBtn='';
+ if(S.unit&&S.sum.full){const st=starsFor(prec),pass=prec>=80,P=loadP(),o=P[S.unit]||{};
+  P[S.unit]={stars:Math.max(o.stars||0,st),best:Math.max(o.best||0,prec),done:!!o.done||pass};saveP(P);
+  unitHtml=`<p class="unit">${pass?'Unité réussie':'Pas encore réussie : il faut 80 % de plats parfaits au premier essai.'} <span class="stars">${stars(st)}</span></p>`;
+  const nx=nextUnit();if(pass&&S.guided&&nx)nextBtn=`<button class="go" data-unit="${esc(nx)}" data-guided="1">Unité suivante : ${esc(nx)}</button>`}
  $('#game').hidden=true;$('#end').hidden=false;
- $('#end').innerHTML=`<h2>Service terminé${S.sum.full?'':' (interrompu)'}</h2><p class="muted">${esc(S.sum.name)} · ${esc(S.sum.lv)} · ${esc(S.sum.cat)}</p>
- <div class="stats"><div>Score<b>${S.score}</b></div><div>Plats parfaits<b>${ok}/${n}</b></div><div>Précision des ingrédients<b>${ingAcc} %</b></div><div>Temps moyen par bon<b>${fmt(avg)}</b></div>${S.lv.base?`<div>Bons en retard<b>${late}</b></div>`:''}</div>
- ${errs.length?`<h3>À réviser</h3><ul class="err">${errs.map(r=>`<li><b>${esc(r.d.n)}</b> — ${esc(lbls(r.d.ing))}${r.miss.length?`<br><span class="miss">Oublié : ${esc(lbls(r.miss))}</span>`:''}${r.extra.length?`<br><span class="extra">En trop : ${esc(lbls(r.extra))}</span>`:''}<br><button class="ask" data-ask="r${S.res.indexOf(r)}">Poser une question</button></li>`).join('')}</ul>`:n?'<p>Aucune erreur. Beau service.</p>':''}
- <div class="row" style="margin-top:14px"><button class="go" id="saveR" ${n?'':'disabled'}>Enregistrer au tableau</button><button id="again">Rejouer</button></div><p class="muted" id="saveMsg"></p>`;
+ $('#end').innerHTML=`<h2>${S.unit?esc(S.cat)+' terminée':'Service terminé'}${S.sum.full?'':' (interrompu)'}</h2><p class="muted">${esc(S.sum.name)} · ${esc(S.sum.lv)} · ${esc(S.sum.cat)}</p>${unitHtml}
+ <div class="stats"><div>Score<b>${S.score}</b></div><div>Parfaits au premier essai<b>${ok}/${n}</b></div><div>Précision des ingrédients<b>${ingAcc} %</b></div><div>Temps moyen par bon<b>${fmt(avg)}</b></div>${S.fixed?`<div>Plats repris avec succès<b>${S.fixed}</b></div>`:''}${S.lv.base?`<div>Bons en retard<b>${late}</b></div>`:''}</div>
+ ${errs.length?`<h3>À réviser</h3><ul class="err">${errs.map(r=>`<li><b>${esc(r.d.n)}</b>${r.fixed?' <span style="color:var(--ok)">(repris)</span>':''} — ${esc(lbls(r.d.ing))}${r.miss.length?`<br><span class="miss">Oublié : ${esc(lbls(r.miss))}</span>`:''}${r.extra.length?`<br><span class="extra">En trop : ${esc(lbls(r.extra))}</span>`:''}<br><button class="ask" data-ask="r${S.res.indexOf(r)}">Poser une question</button></li>`).join('')}</ul>`:n?'<p>Aucune erreur. Beau service.</p>':''}
+ <div class="row" style="margin-top:14px">${nextBtn}${S.review.length?`<button class="${nextBtn?'':'go'}" data-review>Reprendre les plats ratés (${S.review.length})</button>`:''}${S.unit?`<button data-unit="${esc(S.unit)}" ${S.guided?'data-guided="1"':''}>Recommencer l’unité</button>`:''}<button id="saveR" ${n?'':'disabled'}>Enregistrer au tableau</button><button id="again">Retour</button></div><p class="muted" id="saveMsg"></p>`;
+ scrollTo(0,0);
 }
 document.addEventListener('click',e=>{
  const t=e.target.closest('button');if(!t)return;
  if(t.id==='start')return start();
+ if(t.dataset.unit)return startUnit(t.dataset.unit,!!t.dataset.guided);
+ if(t.hasAttribute('data-allcats'))return startAll();
+ if(t.hasAttribute('data-review')&&S)return startReview(S.review);
+ if(t.dataset.redo&&S){const [a,b]=t.dataset.redo.split(':');return redo(+a,+b)}
  if(t.dataset.ask){const a=t.dataset.ask;let d,p=null;
   if(a==='last'&&S&&S.lastErr){d=S.lastErr.d;p=S.lastErr.picks}
   else if(a[0]==='r'&&S){const r=S.res[+a.slice(1)];if(r){d=r.d;p=r.picks}}
@@ -338,7 +393,7 @@ document.addEventListener('click',e=>{
  else if(t.id==='clearB'){S.picks.clear();renderCounter()}
  else if(t.id==='hintB'){S.hint=true;renderCounter()}
  else if(t.id==='quit')end();
- else if(t.id==='again'){$('#end').hidden=true;$('#setup').hidden=false;S=null}
+ else if(t.id==='again'){$('#end').hidden=true;$('#setup').hidden=false;S=null;showSetup()}
  else if(t.id==='saveR'){const a=load();a.push(S.sum);$('#saveMsg').textContent=save(a)?'Enregistré. Voir l’onglet Résultats.':'Ce navigateur ne permet pas d’enregistrer.';t.disabled=true;renderBoard()}
 });
 const clock=setInterval(()=>{
@@ -462,7 +517,7 @@ function route(){const h=(location.hash||'#service').slice(1),v=['service','menu
  document.querySelectorAll('nav a').forEach(a=>a.setAttribute('aria-current',a.getAttribute('href')==='#'+v?'page':'false'));
  if(v==='resultats')renderBoard();}
 addEventListener('hashchange',route);
-renderMenu();route();
+renderMenu();showSetup();route();
 }
 </script>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
